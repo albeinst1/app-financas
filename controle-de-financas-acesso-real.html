@@ -1,0 +1,1091 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Controle de Finanças — Acesso Real</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+      :root {
+        --bg: #f2f5f3;
+        --surface: #ffffff;
+        --surface-2: #e9efec;
+        --ink: #16211b;
+        --ink-soft: #4c5a52;
+        --line: #d7e0da;
+        --green: #0e7a4f;
+        --green-dark: #0a5c3c;
+        --green-soft: #e2f2ea;
+        --red: #b3372c;
+        --red-soft: #fbeae8;
+        --amber: #9a6a12;
+        --amber-soft: #fdf3dd;
+        --focus: #0e7a4f;
+        --shadow: 0 1px 3px rgba(18, 38, 28, .08), 0 6px 20px rgba(18, 38, 28, .06);
+        --radius: 14px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101613;
+          --surface: #1a211d;
+          --surface-2: #232c27;
+          --ink: #e8efea;
+          --ink-soft: #a7b5ab;
+          --line: #2f3a34;
+          --green: #35b57e;
+          --green-dark: #35b57e;
+          --green-soft: #173327;
+          --red: #e0705f;
+          --red-soft: #3a201c;
+          --amber: #e0b45c;
+          --amber-soft: #38300f;
+          --focus: #35b57e;
+          --shadow: 0 1px 3px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+        line-height: 1.45;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.75rem; }
+      .wrap { max-width: 640px; margin: 0 auto; padding: 20px 16px 40px; }
+      .hidden { display: none !important; }
+
+      /* ---------- Cabeçalho do app ---------- */
+      .app-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+      .app-head .mark {
+        width: 44px; height: 44px; flex: 0 0 44px; border-radius: 12px;
+        background: var(--green); color: #fff; display: grid; place-items: center;
+      }
+      .app-head .mark svg { width: 26px; height: 26px; }
+      .app-head h1 { font-size: 1.25rem; margin: 0; letter-spacing: -.01em; }
+      .app-head .who { font-size: .82rem; color: var(--ink-soft); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .app-head .spacer { flex: 1; }
+
+      /* ---------- Cartões e formulários ---------- */
+      .card {
+        background: var(--surface); border: 1px solid var(--line);
+        border-radius: var(--radius); box-shadow: var(--shadow);
+        padding: 20px 18px; margin-bottom: 16px;
+      }
+      .card h2 { margin: 0 0 6px; font-size: 1.12rem; }
+      .card p.lead { margin: 0 0 14px; color: var(--ink-soft); font-size: .94rem; }
+      label.field { display: block; margin-bottom: 14px; font-size: .88rem; font-weight: 600; }
+      label.field span { display: block; margin-bottom: 6px; }
+      input[type="email"], input[type="password"], input[type="text"], input[type="number"],
+      input[type="date"], input[type="month"], select, textarea {
+        width: 100%; padding: 10px 12px; font: inherit; font-size: 1rem;
+        color: var(--ink); background: var(--surface);
+        border: 1px solid var(--line); border-radius: 10px;
+      }
+      input:focus-visible, select:focus-visible, button:focus-visible, textarea:focus-visible {
+        outline: 2px solid var(--focus); outline-offset: 1px;
+      }
+      input[type="file"] { width: 100%; font: inherit; font-size: .92rem; color: var(--ink-soft); }
+
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        border: 0; border-radius: 10px; padding: 10px 18px;
+        font: inherit; font-weight: 700; font-size: .95rem; cursor: pointer;
+        background: var(--green); color: #fff; min-height: 2.75rem;
+      }
+      .btn:hover { background: var(--green-dark); }
+      .btn:disabled { opacity: .55; cursor: wait; }
+      .btn.block { width: 100%; }
+      .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+      .btn.ghost:hover { background: var(--surface-2); }
+      .btn.danger { background: var(--red); color: #fff; }
+      .btn.small { min-height: 2.25rem; padding: 6px 12px; font-size: .85rem; border-radius: 8px; }
+      .btn.approve { background: var(--green); }
+      .btn.reject { background: transparent; color: var(--red); border: 1px solid var(--red); }
+
+      .msg { border-radius: 10px; padding: 12px 14px; font-size: .92rem; margin-bottom: 14px; }
+      .msg.error { background: var(--red-soft); color: var(--red); }
+      .msg.ok { background: var(--green-soft); color: var(--green-dark); }
+      .msg.warn { background: var(--amber-soft); color: var(--amber); }
+
+      /* ---------- Abas de autenticação ---------- */
+      .auth-tabs { display: flex; gap: 6px; background: var(--surface-2); border-radius: 12px; padding: 5px; margin-bottom: 18px; }
+      .auth-tabs button {
+        flex: 1; border: 0; background: transparent; border-radius: 9px; cursor: pointer;
+        font: inherit; font-weight: 700; color: var(--ink-soft); padding: 8px 4px;
+      }
+      .auth-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+
+      /* ---------- Navegação do app ---------- */
+      .app-nav {
+        display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+        background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+        padding: 5px; margin-bottom: 16px; position: sticky; top: 8px; z-index: 5;
+      }
+      .app-nav::-webkit-scrollbar { display: none; }
+      .app-nav button {
+        flex: 1 0 auto; border: 0; background: transparent; border-radius: 9px; cursor: pointer;
+        font: inherit; font-weight: 600; font-size: .9rem; color: var(--ink-soft); padding: 8px 12px;
+      }
+      .app-nav button[aria-selected="true"] { background: var(--green); color: #fff; }
+      .app-nav button.exit { color: var(--red); }
+
+      /* ---------- Resumo e lançamentos ---------- */
+      .summary { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+      .summary .box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; box-shadow: var(--shadow); }
+      .summary .box .lbl { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); }
+      .summary .box .val { font-size: 1.02rem; font-weight: 800; margin-top: 2px; word-break: break-word; }
+      .val.in { color: var(--green); }
+      .val.out { color: var(--red); }
+      @media (max-width: 420px) { .summary .box .val { font-size: .92rem; } }
+
+      .month-row { display: flex; align-items: end; gap: 10px; margin-bottom: 14px; }
+      .month-row label { flex: 1; font-size: .85rem; font-weight: 600; }
+      .month-row label span { display: block; margin-bottom: 6px; }
+
+      .entry {
+        display: flex; gap: 12px; align-items: flex-start;
+        padding: 12px 0; border-top: 1px solid var(--line);
+      }
+      .entry:first-of-type { border-top: 0; }
+      .entry img.thumb { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); flex: 0 0 52px; }
+      .entry .body { flex: 1; min-width: 0; }
+      .entry .desc { font-weight: 700; overflow-wrap: anywhere; }
+      .entry .meta { font-size: .8rem; color: var(--ink-soft); }
+      .entry .amt { font-weight: 800; white-space: nowrap; }
+      .entry .amt.in { color: var(--green); }
+      .entry .amt.out { color: var(--red); }
+      .entry .del {
+        border: 0; background: transparent; color: var(--red); cursor: pointer;
+        font: inherit; font-size: .82rem; font-weight: 700; padding: 6px 8px; min-height: 2.25rem;
+      }
+      .empty { text-align: center; color: var(--ink-soft); padding: 26px 10px; font-size: .94rem; }
+
+      .cat-list { margin: 0; padding: 0; list-style: none; }
+      .cat-list li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: .92rem; }
+      .cat-list li:first-child { border-top: 0; }
+      .cat-list .cv { font-weight: 700; white-space: nowrap; }
+      .section-title { font-size: 1rem; margin: 0 0 8px; }
+
+      /* ---------- Tipo receita/despesa ---------- */
+      .kind-toggle { display: flex; gap: 6px; background: var(--surface-2); border-radius: 12px; padding: 5px; margin-bottom: 14px; }
+      .kind-toggle button { flex: 1; border: 0; background: transparent; border-radius: 9px; cursor: pointer; font: inherit; font-weight: 700; color: var(--ink-soft); padding: 8px 4px; }
+      .kind-toggle button[data-kind="receita"][aria-pressed="true"] { background: var(--green); color: #fff; }
+      .kind-toggle button[data-kind="despesa"][aria-pressed="true"] { background: var(--red); color: #fff; }
+
+      .notice {
+        background: var(--amber-soft); color: var(--amber); border-radius: 10px;
+        padding: 12px 14px; font-size: .9rem; margin-bottom: 16px;
+      }
+
+      /* ---------- Análise (conversa) ---------- */
+      .chat-log { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; max-height: 46vh; overflow-y: auto; padding-right: 2px; }
+      .bubble { max-width: 88%; padding: 10px 13px; border-radius: 14px; font-size: .93rem; overflow-wrap: anywhere; }
+      .bubble.bot { background: var(--surface-2); align-self: flex-start; border-bottom-left-radius: 4px; }
+      .bubble.user { background: var(--green); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+      .chips button {
+        border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+        border-radius: 999px; padding: 8px 13px; font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer; min-height: 2.25rem;
+      }
+      .chat-form { display: flex; gap: 8px; }
+      .chat-form input { flex: 1; }
+
+      /* ---------- Liberação (admin) ---------- */
+      .counters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+      .counter { background: var(--surface-2); border-radius: 999px; padding: 6px 13px; font-size: .84rem; font-weight: 700; }
+      .profile-row { padding: 12px 0; border-top: 1px solid var(--line); }
+      .profile-row:first-of-type { border-top: 0; }
+      .profile-row .em { font-weight: 700; overflow-wrap: anywhere; }
+      .profile-row .dt { font-size: .8rem; color: var(--ink-soft); }
+      .badge { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: .76rem; font-weight: 800; margin-left: 6px; vertical-align: middle; }
+      .badge.pendente { background: var(--amber-soft); color: var(--amber); }
+      .badge.liberado { background: var(--green-soft); color: var(--green-dark); }
+      .badge.recusado { background: var(--red-soft); color: var(--red); }
+      .profile-row .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+      /* ---------- Planos de assinatura ---------- */
+      .plans { text-align: left; margin-top: 20px; }
+      .plans h3 { font-size: 1rem; margin: 0 0 6px; text-align: center; }
+      .plans .guide { font-size: .88rem; color: var(--ink-soft); margin: 0 0 12px; text-align: center; }
+      .plan-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; background: var(--surface-2); }
+      .plan-card .pname { font-weight: 800; font-size: 1rem; }
+      .plan-card .pprice { font-size: 1.3rem; font-weight: 800; color: var(--green-dark); margin: 2px 0 12px; }
+      .plan-card .pprice small { font-size: .82rem; font-weight: 600; color: var(--ink-soft); }
+      .plan-card a.btn { text-decoration: none; }
+
+      /* ---------- Status (pendente / recusado) ---------- */
+      .status-icon { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; margin: 4px auto 14px; }
+      .status-icon svg { width: 30px; height: 30px; }
+      .status-icon.wait { background: var(--amber-soft); color: var(--amber); }
+      .status-icon.no { background: var(--red-soft); color: var(--red); }
+      .center { text-align: center; }
+
+      .spinner {
+        width: 38px; height: 38px; margin: 30px auto; border-radius: 50%;
+        border: 4px solid var(--line); border-top-color: var(--green);
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+      footer.note {
+        max-width: 640px; margin: 0 auto; padding: 0 16px 28px;
+        font-size: .8rem; color: var(--ink-soft); text-align: center;
+      }
+
+      /* ---------- Modal de confirmação ---------- */
+      .modal-back {
+        position: fixed; inset: 0; background: rgba(10, 18, 14, .55);
+        display: grid; place-items: center; padding: 18px; z-index: 50;
+      }
+      .modal {
+        background: var(--surface); border-radius: var(--radius); padding: 22px 18px;
+        max-width: 400px; width: 100%; box-shadow: var(--shadow);
+      }
+      .modal h3 { margin: 0 0 8px; font-size: 1.05rem; }
+      .modal p { margin: 0 0 18px; color: var(--ink-soft); font-size: .93rem; overflow-wrap: anywhere; }
+      .modal .row { display: flex; gap: 10px; }
+      .modal .row .btn { flex: 1; }
+    </style>
+  </head>
+  <body>
+
+    <!-- Carregando -->
+    <div id="view-loading" class="wrap">
+      <div class="spinner" role="status" aria-label="Carregando"></div>
+      <p class="center" style="color:var(--ink-soft)">Verificando seu acesso…</p>
+    </div>
+
+    <!-- Entrar / Criar conta -->
+    <div id="view-auth" class="wrap hidden">
+      <div class="app-head">
+        <div class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-2-1.5L14 22l-2-1.5L10 22l-2-1.5L6 22z"/><path d="M9 7h6M9 11h6"/></svg>
+        </div>
+        <div>
+          <h1>Controle de Finanças</h1>
+          <p class="who">Entre com sua conta ou crie uma nova</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="auth-tabs" role="tablist" aria-label="Acesso">
+          <button type="button" id="tab-login" role="tab" aria-selected="true">Entrar</button>
+          <button type="button" id="tab-signup" role="tab" aria-selected="false">Criar conta</button>
+        </div>
+
+        <div id="auth-msg"></div>
+
+        <form id="form-login" novalidate>
+          <label class="field"><span>E-mail</span>
+            <input type="email" id="login-email" autocomplete="email" required placeholder="voce@exemplo.com" />
+          </label>
+          <label class="field"><span>Senha</span>
+            <input type="password" id="login-password" autocomplete="current-password" required placeholder="Sua senha" />
+          </label>
+          <button type="submit" class="btn block" id="btn-login">Entrar</button>
+        </form>
+
+        <form id="form-signup" class="hidden" novalidate>
+          <label class="field"><span>E-mail</span>
+            <input type="email" id="signup-email" autocomplete="email" required placeholder="voce@exemplo.com" />
+          </label>
+          <label class="field"><span>Senha (mínimo de 6 caracteres)</span>
+            <input type="password" id="signup-password" autocomplete="new-password" required minlength="6" placeholder="Crie uma senha" />
+          </label>
+          <label class="field"><span>Confirmar senha</span>
+            <input type="password" id="signup-password2" autocomplete="new-password" required placeholder="Repita a senha" />
+          </label>
+          <button type="submit" class="btn block" id="btn-signup">Criar conta</button>
+          <p style="font-size:.85rem;color:var(--ink-soft);margin:12px 0 0">
+            Depois de criar a conta, você confirma o e-mail e aguarda a liberação do dono do app para começar a usar.
+          </p>
+        </form>
+      </div>
+    </div>
+
+    <!-- Acesso pendente -->
+    <div id="view-pending" class="wrap hidden">
+      <div class="card center">
+        <div class="status-icon wait" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        </div>
+        <h2>Acesso pendente de liberação</h2>
+        <p class="lead">Seu pedido de acesso foi registrado e o dono do app foi avisado por e-mail. Assim que ele liberar, você entra normalmente com seu e-mail e senha e já pode registrar seus lançamentos.</p>
+        <p class="lead" id="pending-email" style="font-weight:700;color:var(--ink)"></p>
+        <div class="plans" id="plans-pending"></div>
+        <button type="button" class="btn ghost" data-signout style="margin-top:14px">Sair</button>
+      </div>
+    </div>
+
+    <!-- Assinatura vencida -->
+    <div id="view-expired" class="wrap hidden">
+      <div class="card center">
+        <div class="status-icon no" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        </div>
+        <h2>Sua assinatura venceu</h2>
+        <p class="lead">Renove para voltar a registrar seus lançamentos. Seus dados continuam salvos.</p>
+        <p class="lead" id="expired-email" style="font-weight:700;color:var(--ink)"></p>
+        <div class="plans" id="plans-expired"></div>
+        <button type="button" class="btn ghost" data-signout style="margin-top:14px">Sair</button>
+      </div>
+    </div>
+
+    <!-- Acesso recusado -->
+    <div id="view-denied" class="wrap hidden">
+      <div class="card center">
+        <div class="status-icon no" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>
+        </div>
+        <h2>Acesso não liberado</h2>
+        <p class="lead">O dono do app analisou seu pedido e, desta vez, o acesso não foi liberado. Se você acha que houve um engano, fale diretamente com ele.</p>
+        <button type="button" class="btn ghost" data-signout>Sair</button>
+      </div>
+    </div>
+
+    <!-- App de finanças -->
+    <div id="view-app" class="wrap hidden">
+      <div class="app-head">
+        <div class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-2-1.5L14 22l-2-1.5L10 22l-2-1.5L6 22z"/><path d="M9 7h6M9 11h6"/></svg>
+        </div>
+        <div style="min-width:0">
+          <h1>Controle de Finanças</h1>
+          <p class="who" id="app-user-email"></p>
+        </div>
+      </div>
+
+      <nav class="app-nav" aria-label="Seções do app">
+        <button type="button" data-tab="list" aria-selected="true">Lançamentos</button>
+        <button type="button" data-tab="new" aria-selected="false">Novo lançamento</button>
+        <button type="button" data-tab="analysis" aria-selected="false">Análise</button>
+        <button type="button" data-tab="admin" id="nav-admin" aria-selected="false" class="hidden">Liberação</button>
+        <button type="button" class="exit" data-signout>Sair</button>
+      </nav>
+
+      <!-- Lançamentos -->
+      <section id="tab-list">
+        <div class="month-row">
+          <label><span>Mês</span><input type="month" id="filter-month" /></label>
+          <button type="button" class="btn ghost small" id="btn-this-month">Mês atual</button>
+        </div>
+        <div class="summary">
+          <div class="box"><div class="lbl">Receitas</div><div class="val in" id="sum-in">R$ 0,00</div></div>
+          <div class="box"><div class="lbl">Despesas</div><div class="val out" id="sum-out">R$ 0,00</div></div>
+          <div class="box"><div class="lbl">Saldo</div><div class="val" id="sum-bal">R$ 0,00</div></div>
+        </div>
+        <div id="list-msg"></div>
+        <div class="card">
+          <h3 class="section-title">Lançamentos do mês</h3>
+          <div id="entries-list"></div>
+        </div>
+        <div class="card">
+          <h3 class="section-title">Totais por categoria no mês</h3>
+          <ul class="cat-list" id="cat-list"></ul>
+          <p class="empty hidden" id="cat-empty">Sem lançamentos neste mês.</p>
+        </div>
+      </section>
+
+      <!-- Novo lançamento -->
+      <section id="tab-new" class="hidden">
+        <div class="card">
+          <h2>Novo lançamento</h2>
+          <p class="lead">Registre uma receita ou uma despesa. Os dados ficam salvos na sua conta.</p>
+          <div id="new-msg"></div>
+          <form id="form-entry" novalidate>
+            <div class="kind-toggle" role="group" aria-label="Tipo do lançamento">
+              <button type="button" data-kind="despesa" aria-pressed="true">Despesa</button>
+              <button type="button" data-kind="receita" aria-pressed="false">Receita</button>
+            </div>
+            <label class="field"><span>Descrição</span>
+              <input type="text" id="entry-desc" required maxlength="120" placeholder="Ex.: Supermercado, Salário, Combustível" />
+            </label>
+            <label class="field"><span>Valor (R$)</span>
+              <input type="number" id="entry-amount" required min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" />
+            </label>
+            <label class="field"><span>Data</span>
+              <input type="date" id="entry-date" required />
+            </label>
+            <label class="field"><span>Categoria</span>
+              <select id="entry-category">
+                <option>Alimentação</option>
+                <option>Transporte</option>
+                <option>Moradia</option>
+                <option>Saúde</option>
+                <option>Lazer</option>
+                <option>Trabalho</option>
+                <option>Salário</option>
+                <option>Outros</option>
+              </select>
+            </label>
+            <label class="field"><span>Foto da nota, cupom ou recibo (opcional)</span>
+              <input type="file" id="entry-photo" accept="image/*" capture="environment" />
+            </label>
+            <div id="photo-preview" class="hidden" style="margin-bottom:14px">
+              <img id="photo-preview-img" alt="Prévia da foto anexada" style="max-width:100%;max-height:220px;border-radius:10px;border:1px solid var(--line)" />
+            </div>
+            <button type="submit" class="btn block" id="btn-save-entry">Salvar lançamento</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Análise -->
+      <section id="tab-analysis" class="hidden">
+        <div class="card">
+          <h2>Análise dos seus lançamentos</h2>
+          <p class="lead">Pergunte sobre os seus dados reais. As respostas usam somente os lançamentos salvos na sua conta.</p>
+          <div class="chat-log" id="chat-log" aria-live="polite"></div>
+          <div class="chips">
+            <button type="button" data-q="total">Quanto movimentei este mês?</button>
+            <button type="button" data-q="categoria">Maior categoria de despesa</button>
+            <button type="button" data-q="comparacao">Comparar com o mês anterior</button>
+            <button type="button" data-q="maior">Meu maior lançamento</button>
+          </div>
+          <form class="chat-form" id="form-chat">
+            <input type="text" id="chat-input" placeholder="Escreva sua pergunta…" autocomplete="off" />
+            <button type="submit" class="btn">Perguntar</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Liberação (admin) -->
+      <section id="tab-admin" class="hidden">
+        <div class="card">
+          <h2>Liberação de acessos</h2>
+          <p class="lead">Pedidos de acesso ao app. Ao liberar, o usuário recebe um aviso por e-mail.</p>
+          <div class="counters">
+            <span class="counter" id="count-pendente">Pendentes: 0</span>
+            <span class="counter" id="count-liberado">Liberados: 0</span>
+            <span class="counter" id="count-recusado">Recusados: 0</span>
+            <span class="counter" id="count-vencido">Vencidos: 0</span>
+          </div>
+          <div id="admin-msg"></div>
+          <button type="button" class="btn ghost small" id="btn-refresh-profiles" style="margin-bottom:8px">Atualizar lista</button>
+          <div id="profiles-list"></div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="note">
+      Seus dados ficam salvos no Supabase, na conta do dono do app, e cada usuário acessa somente os próprios lançamentos. Esta versão piloto não tem integração com bancos nem leitura automática de notas.
+    </footer>
+
+    <!-- Modal de confirmação -->
+    <div id="modal-back" class="modal-back hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal">
+        <h3 id="modal-title">Confirmar</h3>
+        <p id="modal-text"></p>
+        <div class="row">
+          <button type="button" class="btn ghost" id="modal-cancel">Cancelar</button>
+          <button type="button" class="btn danger" id="modal-ok">Confirmar</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+
+      var SUPABASE_URL = "https://kvukttratevkucpvoecs.supabase.co";
+      var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2dWt0dHJhdGV2a3VjcHZvZWNzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3OTkxNDksImV4cCI6MjExMzM3NTE0OX0.GSidDreo07nfvGhExX2vGDVpfMqvyjCVkS-ajund4RY";
+      var OWNER_EMAIL = "albeinst1@hotmail.com";
+      var PLAN_MONTHLY_URL = "https://invoice.infinitepay.io/plans/albert-einstein-121/BxMlO2iHGj";
+      var PLAN_YEARLY_URL = "https://invoice.infinitepay.io/plans/albert-einstein-121/ge1Dza9fzB";
+
+      var sb = null;
+      try {
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      } catch (e) { sb = null; }
+
+      var state = {
+        user: null,
+        profile: null,
+        isOwner: false,
+        entries: [],
+        kind: "despesa",
+        chatStarted: false
+      };
+
+      var fmtBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+      function $(id) { return document.getElementById(id); }
+      function esc(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+      function fmtDate(iso) {
+        if (!iso) return "";
+        var p = String(iso).slice(0, 10).split("-");
+        if (p.length !== 3) return iso;
+        return p[2] + "/" + p[1] + "/" + p[0];
+      }
+      function fmtDateTime(iso) {
+        if (!iso) return "";
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return fmtDate(iso);
+        return d.toLocaleDateString("pt-BR") + " às " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      }
+      function monthKey(dateStr) { return String(dateStr || "").slice(0, 7); }
+      function currentMonthKey(offset) {
+        var d = new Date();
+        d.setDate(1);
+        d.setMonth(d.getMonth() + (offset || 0));
+        var m = String(d.getMonth() + 1);
+        if (m.length < 2) m = "0" + m;
+        return d.getFullYear() + "-" + m;
+      }
+      function todayStr() {
+        var d = new Date();
+        var m = String(d.getMonth() + 1); if (m.length < 2) m = "0" + m;
+        var day = String(d.getDate()); if (day.length < 2) day = "0" + day;
+        return d.getFullYear() + "-" + m + "-" + day;
+      }
+
+      function planCardsHTML(heading) {
+        return "<h3>" + esc(heading) + "</h3>" +
+          '<p class="guide">Pague com o mesmo e-mail da sua conta. Depois que o pagamento cair, o dono confirma e libera o seu acesso, e você recebe o aviso por e-mail.</p>' +
+          '<div class="plan-card"><div class="pname">Mensal</div>' +
+          '<div class="pprice">R$ 15,00 <small>por mês</small></div>' +
+          '<a class="btn block" href="' + PLAN_MONTHLY_URL + '" target="_blank" rel="noopener">Assinar plano mensal</a></div>' +
+          '<div class="plan-card"><div class="pname">Anual</div>' +
+          '<div class="pprice">R$ 79,90 <small>por ano</small></div>' +
+          '<a class="btn block" href="' + PLAN_YEARLY_URL + '" target="_blank" rel="noopener">Assinar plano anual</a></div>';
+      }
+
+      function showView(id) {
+        ["view-loading", "view-auth", "view-pending", "view-denied", "view-expired", "view-app"].forEach(function (v) {
+          $(v).classList.toggle("hidden", v !== id);
+        });
+        window.scrollTo(0, 0);
+      }
+
+      function setMsg(el, text, type) {
+        if (!text) { el.innerHTML = ""; return; }
+        el.innerHTML = '<div class="msg ' + type + '" role="alert">' + esc(text) + "</div>";
+      }
+
+      function translateAuthError(err) {
+        var m = (err && err.message ? err.message : "").toLowerCase();
+        if (m.indexOf("invalid login credentials") !== -1) return "E-mail ou senha incorretos. Confira os dados e tente de novo.";
+        if (m.indexOf("email not confirmed") !== -1) return "Seu e-mail ainda não foi confirmado. Abra o link de confirmação que o Supabase enviou para a sua caixa de entrada e depois entre.";
+        if (m.indexOf("already registered") !== -1 || m.indexOf("already been registered") !== -1 || m.indexOf("user already") !== -1) return "Este e-mail já está cadastrado. Use a aba Entrar.";
+        if (m.indexOf("password should be at least") !== -1 || m.indexOf("weak password") !== -1 || m.indexOf("password is too") !== -1) return "Senha fraca. Use pelo menos 6 caracteres, misturando letras e números.";
+        if (m.indexOf("invalid email") !== -1 || m.indexOf("unable to validate email") !== -1) return "E-mail inválido. Confira o endereço digitado.";
+        if (m.indexOf("rate limit") !== -1 || m.indexOf("too many") !== -1) return "Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente de novo.";
+        if (m.indexOf("failed to fetch") !== -1 || m.indexOf("network") !== -1) return "Falha de conexão. Verifique sua internet e tente de novo.";
+        return err && err.message ? err.message : "Algo deu errado. Tente de novo.";
+      }
+
+      /* ---------------- Modal de confirmação ---------------- */
+      var modalResolve = null;
+      function confirmModal(title, text) {
+        $("modal-title").textContent = title;
+        $("modal-text").textContent = text;
+        $("modal-back").classList.remove("hidden");
+        return new Promise(function (resolve) { modalResolve = resolve; });
+      }
+      function closeModal(result) {
+        $("modal-back").classList.add("hidden");
+        if (modalResolve) { modalResolve(result); modalResolve = null; }
+      }
+      $("modal-ok").addEventListener("click", function () { closeModal(true); });
+      $("modal-cancel").addEventListener("click", function () { closeModal(false); });
+      $("modal-back").addEventListener("click", function (e) { if (e.target === this) closeModal(false); });
+
+      /* ---------------- Autenticação ---------------- */
+      $("tab-login").addEventListener("click", function () { switchAuthTab("login"); });
+      $("tab-signup").addEventListener("click", function () { switchAuthTab("signup"); });
+      function switchAuthTab(which) {
+        $("tab-login").setAttribute("aria-selected", which === "login" ? "true" : "false");
+        $("tab-signup").setAttribute("aria-selected", which === "signup" ? "true" : "false");
+        $("form-login").classList.toggle("hidden", which !== "login");
+        $("form-signup").classList.toggle("hidden", which !== "signup");
+        setMsg($("auth-msg"), "", "");
+      }
+
+      $("form-login").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var email = $("login-email").value.trim();
+        var password = $("login-password").value;
+        if (!email || !password) { setMsg($("auth-msg"), "Preencha e-mail e senha.", "error"); return; }
+        var btn = $("btn-login");
+        btn.disabled = true; btn.textContent = "Entrando…";
+        setMsg($("auth-msg"), "", "");
+        sb.auth.signInWithPassword({ email: email, password: password }).then(function (res) {
+          btn.disabled = false; btn.textContent = "Entrar";
+          if (res.error) { setMsg($("auth-msg"), translateAuthError(res.error), "error"); return; }
+          showView("view-loading");
+          routeUser();
+        });
+      });
+
+      $("form-signup").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var email = $("signup-email").value.trim();
+        var p1 = $("signup-password").value;
+        var p2 = $("signup-password2").value;
+        if (!email) { setMsg($("auth-msg"), "Informe seu e-mail.", "error"); return; }
+        if (p1.length < 6) { setMsg($("auth-msg"), "A senha precisa ter pelo menos 6 caracteres.", "error"); return; }
+        if (p1 !== p2) { setMsg($("auth-msg"), "A confirmação de senha não confere. Digite a mesma senha nos dois campos.", "error"); return; }
+        var btn = $("btn-signup");
+        btn.disabled = true; btn.textContent = "Criando conta…";
+        setMsg($("auth-msg"), "", "");
+        sb.auth.signUp({ email: email, password: p1 }).then(function (res) {
+          btn.disabled = false; btn.textContent = "Criar conta";
+          if (res.error) { setMsg($("auth-msg"), translateAuthError(res.error), "error"); return; }
+          if (res.data && res.data.user && res.data.user.identities && res.data.user.identities.length === 0) {
+            setMsg($("auth-msg"), "Este e-mail já está cadastrado. Use a aba Entrar.", "error");
+            return;
+          }
+          switchAuthTab("login");
+          setMsg($("auth-msg"), "Conta criada. Confirme seu e-mail pelo link que o Supabase enviou e depois entre. Seu acesso fica pendente de liberação do dono.", "ok");
+          $("login-email").value = email;
+        });
+      });
+
+      document.querySelectorAll("[data-signout]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          sb.auth.signOut().then(function () {
+            state.user = null; state.profile = null; state.entries = []; state.isOwner = false;
+            showView("view-auth");
+          });
+        });
+      });
+
+      /* ---------------- Roteamento por status ---------------- */
+      function routeUser() {
+        sb.auth.getSession().then(function (res) {
+          var session = res.data && res.data.session;
+          if (!session) { showView("view-auth"); return; }
+          state.user = session.user;
+          state.isOwner = (session.user.email || "").toLowerCase() === OWNER_EMAIL;
+          sb.from("profiles").select("id, email, status, plan, access_until, created_at").eq("id", session.user.id).maybeSingle()
+            .then(function (r) {
+              state.profile = r.data || null;
+              var status = state.profile ? state.profile.status : "pendente";
+              if (state.isOwner) {
+                enterApp();
+              } else if (status === "liberado") {
+                var until = state.profile && state.profile.access_until ? new Date(state.profile.access_until).getTime() : null;
+                if (until !== null && !isNaN(until) && until < Date.now()) {
+                  $("expired-email").textContent = session.user.email || "";
+                  showView("view-expired");
+                } else {
+                  enterApp();
+                }
+              } else if (status === "recusado") {
+                showView("view-denied");
+              } else {
+                $("pending-email").textContent = session.user.email || "";
+                showView("view-pending");
+                notifyOwnerOnce(session.user);
+              }
+            });
+        });
+      }
+
+      function notifyOwnerOnce(user) {
+        var key = "notify_owner_sent_" + user.id;
+        try {
+          if (window.localStorage.getItem(key)) return;
+          window.localStorage.setItem(key, "1");
+        } catch (e) { /* sem localStorage, tenta avisar mesmo assim */ }
+        sb.functions.invoke("notify-owner", { body: { email: user.email } }).then(function () {}, function () {});
+      }
+
+      /* ---------------- App ---------------- */
+      function enterApp() {
+        $("app-user-email").textContent = state.user.email + (state.isOwner ? " · dono do app" : "");
+        $("nav-admin").classList.toggle("hidden", !state.isOwner);
+        showView("view-app");
+        switchTab("list");
+        loadEntries();
+        if (state.isOwner) loadProfiles();
+      }
+
+      document.querySelectorAll(".app-nav [data-tab]").forEach(function (b) {
+        b.addEventListener("click", function () { switchTab(b.getAttribute("data-tab")); });
+      });
+      function switchTab(tab) {
+        document.querySelectorAll(".app-nav [data-tab]").forEach(function (b) {
+          b.setAttribute("aria-selected", b.getAttribute("data-tab") === tab ? "true" : "false");
+        });
+        ["list", "new", "analysis", "admin"].forEach(function (t) {
+          $("tab-" + t).classList.toggle("hidden", t !== tab);
+        });
+        if (tab === "analysis") startChat();
+        window.scrollTo(0, 0);
+      }
+
+      /* ---------------- Lançamentos ---------------- */
+      function loadEntries() {
+        sb.from("entries")
+          .select("id, user_id, kind, description, amount, entry_date, category, photo_path, created_at")
+          .order("entry_date", { ascending: false })
+          .order("created_at", { ascending: false })
+          .then(function (res) {
+            if (res.error) {
+              $("entries-list").innerHTML = '<p class="empty">Não foi possível carregar os lançamentos: ' + esc(res.error.message) + "</p>";
+              return;
+            }
+            state.entries = res.data || [];
+            renderEntries();
+          });
+      }
+
+      function renderEntries() {
+        var mk = $("filter-month").value || currentMonthKey(0);
+        var monthEntries = state.entries.filter(function (e) { return monthKey(e.entry_date) === mk; });
+        var totalIn = 0, totalOut = 0, byCat = {};
+        monthEntries.forEach(function (e) {
+          var amt = Number(e.amount) || 0;
+          if (e.kind === "receita") totalIn += amt; else totalOut += amt;
+          var cat = e.category || "Outros";
+          if (!byCat[cat]) byCat[cat] = { receita: 0, despesa: 0 };
+          byCat[cat][e.kind === "receita" ? "receita" : "despesa"] += amt;
+        });
+        $("sum-in").textContent = fmtBRL.format(totalIn);
+        $("sum-out").textContent = fmtBRL.format(totalOut);
+        var bal = totalIn - totalOut;
+        var balEl = $("sum-bal");
+        balEl.textContent = fmtBRL.format(bal);
+        balEl.className = "val " + (bal > 0 ? "in" : bal < 0 ? "out" : "");
+
+        var list = $("entries-list");
+        if (!monthEntries.length) {
+          list.innerHTML = '<p class="empty">Nenhum lançamento neste mês ainda.<br>Use a aba "Novo lançamento" para registrar o primeiro.</p>';
+        } else {
+          list.innerHTML = monthEntries.map(function (e) {
+            var amt = Number(e.amount) || 0;
+            var sign = e.kind === "receita" ? "+" : "−";
+            return '<div class="entry" data-id="' + esc(e.id) + '">' +
+              '<span class="thumb-slot"></span>' +
+              '<div class="body"><div class="desc">' + esc(e.description) + "</div>" +
+              '<div class="meta">' + fmtDate(e.entry_date) + " · " + esc(e.category || "Outros") + " · " + (e.kind === "receita" ? "Receita" : "Despesa") + "</div></div>" +
+              '<div style="text-align:right"><div class="amt ' + (e.kind === "receita" ? "in" : "out") + '">' + sign + " " + fmtBRL.format(amt) + "</div>" +
+              '<button type="button" class="del" data-del="' + esc(e.id) + '">Excluir</button></div></div>';
+          }).join("");
+          monthEntries.forEach(function (e) {
+            if (!e.photo_path) return;
+            sb.storage.from("receipts").createSignedUrl(e.photo_path, 3600).then(function (r) {
+              if (r.data && r.data.signedUrl) {
+                var row = list.querySelector('.entry[data-id="' + e.id + '"] .thumb-slot');
+                if (row) row.outerHTML = '<img class="thumb" alt="Foto da nota anexada ao lançamento ' + esc(e.description) + '" src="' + esc(r.data.signedUrl) + '" loading="lazy" />';
+              }
+            });
+          });
+          list.querySelectorAll("[data-del]").forEach(function (b) {
+            b.addEventListener("click", function () { deleteEntry(b.getAttribute("data-del")); });
+          });
+        }
+
+        var cats = Object.keys(byCat).sort(function (a, b) {
+          return (byCat[b].receita + byCat[b].despesa) - (byCat[a].receita + byCat[a].despesa);
+        });
+        $("cat-empty").classList.toggle("hidden", cats.length > 0);
+        $("cat-list").innerHTML = cats.map(function (c) {
+          var parts = [];
+          if (byCat[c].receita) parts.push('<span style="color:var(--green)">' + fmtBRL.format(byCat[c].receita) + " rec.</span>");
+          if (byCat[c].despesa) parts.push('<span style="color:var(--red)">' + fmtBRL.format(byCat[c].despesa) + " desp.</span>");
+          return "<li><span>" + esc(c) + '</span><span class="cv">' + parts.join(" · ") + "</span></li>";
+        }).join("");
+      }
+
+      function deleteEntry(id) {
+        var entry = state.entries.filter(function (e) { return String(e.id) === String(id); })[0];
+        if (!entry) return;
+        confirmModal("Excluir lançamento?", '"' + entry.description + '" · ' + fmtBRL.format(Number(entry.amount) || 0) + " · " + fmtDate(entry.entry_date) + ". Essa ação não pode ser desfeita.").then(function (ok) {
+          if (!ok) return;
+          sb.from("entries").delete().eq("id", id).then(function (res) {
+            if (res.error) { setMsg($("list-msg"), "Não foi possível excluir: " + res.error.message, "error"); return; }
+            if (entry.photo_path) {
+              sb.storage.from("receipts").remove([entry.photo_path]).then(function () {}, function () {});
+            }
+            state.entries = state.entries.filter(function (e) { return String(e.id) !== String(id); });
+            renderEntries();
+          });
+        });
+      }
+
+      $("filter-month").addEventListener("change", renderEntries);
+      $("btn-this-month").addEventListener("click", function () {
+        $("filter-month").value = currentMonthKey(0);
+        renderEntries();
+      });
+
+      /* ---------------- Novo lançamento ---------------- */
+      document.querySelectorAll(".kind-toggle button").forEach(function (b) {
+        b.addEventListener("click", function () {
+          state.kind = b.getAttribute("data-kind");
+          document.querySelectorAll(".kind-toggle button").forEach(function (x) {
+            x.setAttribute("aria-pressed", x === b ? "true" : "false");
+          });
+        });
+      });
+
+      $("entry-photo").addEventListener("change", function () {
+        var f = this.files && this.files[0];
+        if (!f) { $("photo-preview").classList.add("hidden"); return; }
+        var url = URL.createObjectURL(f);
+        $("photo-preview-img").src = url;
+        $("photo-preview").classList.remove("hidden");
+      });
+
+      $("form-entry").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var desc = $("entry-desc").value.trim();
+        var amount = parseFloat(String($("entry-amount").value).replace(",", "."));
+        var date = $("entry-date").value;
+        var category = $("entry-category").value;
+        if (!desc) { setMsg($("new-msg"), "Informe a descrição do lançamento.", "error"); return; }
+        if (!amount || amount <= 0) { setMsg($("new-msg"), "Informe um valor maior que zero.", "error"); return; }
+        if (!date) { setMsg($("new-msg"), "Informe a data do lançamento.", "error"); return; }
+        var btn = $("btn-save-entry");
+        btn.disabled = true; btn.textContent = "Salvando…";
+        setMsg($("new-msg"), "", "");
+
+        var file = $("entry-photo").files && $("entry-photo").files[0];
+        var photoPath = null;
+
+        function insert() {
+          sb.from("entries").insert({
+            user_id: state.user.id,
+            kind: state.kind,
+            description: desc,
+            amount: amount,
+            entry_date: date,
+            category: category,
+            photo_path: photoPath
+          }).then(function (res) {
+            btn.disabled = false; btn.textContent = "Salvar lançamento";
+            if (res.error) { setMsg($("new-msg"), "Não foi possível salvar: " + res.error.message, "error"); return; }
+            setMsg($("new-msg"), "Lançamento salvo.", "ok");
+            $("form-entry").reset();
+            $("entry-date").value = todayStr();
+            $("photo-preview").classList.add("hidden");
+            state.kind = "despesa";
+            document.querySelectorAll(".kind-toggle button").forEach(function (x) {
+              x.setAttribute("aria-pressed", x.getAttribute("data-kind") === "despesa" ? "true" : "false");
+            });
+            loadEntries();
+            switchTab("list");
+            $("filter-month").value = monthKey(date);
+            renderEntries();
+          });
+        }
+
+        if (file) {
+          var safeName = file.name.replace(/[^\w.\-]+/g, "_");
+          photoPath = state.user.id + "/" + Date.now() + "-" + safeName;
+          sb.storage.from("receipts").upload(photoPath, file, { contentType: file.type || "image/jpeg" }).then(function (up) {
+            if (up.error) {
+              btn.disabled = false; btn.textContent = "Salvar lançamento";
+              setMsg($("new-msg"), "A foto não subiu (" + up.error.message + "). Ajuste e tente de novo.", "error");
+              return;
+            }
+            insert();
+          });
+        } else {
+          insert();
+        }
+      });
+
+      /* ---------------- Análise ---------------- */
+      function addBubble(text, who) {
+        var d = document.createElement("div");
+        d.className = "bubble " + who;
+        d.textContent = text;
+        $("chat-log").appendChild(d);
+        $("chat-log").scrollTop = $("chat-log").scrollHeight;
+      }
+      function startChat() {
+        if (state.chatStarted) return;
+        state.chatStarted = true;
+        if (!state.entries.length) {
+          addBubble("Olá! Ainda não há lançamentos na sua conta, então não tenho dados para analisar. Registre o primeiro na aba Novo lançamento e volte aqui.", "bot");
+        } else {
+          addBubble("Olá! Posso responder sobre os seus lançamentos: total do mês, maior categoria de despesa, comparação com o mês anterior e seu maior lançamento. Toque numa pergunta ou escreva a sua.", "bot");
+        }
+      }
+      function sumMonth(mk, kind) {
+        return state.entries.filter(function (e) { return monthKey(e.entry_date) === mk && e.kind === kind; })
+          .reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
+      }
+      function answer(kind, rawText) {
+        if (!state.entries.length) {
+          return "Ainda não há lançamentos na sua conta, então não há dados para analisar. Registre seus lançamentos e volte aqui.";
+        }
+        var mk = currentMonthKey(0);
+        var pk = currentMonthKey(-1);
+        if (kind === "total") {
+          var ti = sumMonth(mk, "receita"), to = sumMonth(mk, "despesa");
+          var n = state.entries.filter(function (e) { return monthKey(e.entry_date) === mk; }).length;
+          if (!n) return "Você não tem lançamentos neste mês (" + mk.split("-")[1] + "/" + mk.split("-")[0] + "). No total, sua conta tem " + state.entries.length + " lançamento(s) em outros meses.";
+          return "Neste mês você registrou " + n + " lançamento(s): receitas de " + fmtBRL.format(ti) + ", despesas de " + fmtBRL.format(to) + " e saldo de " + fmtBRL.format(ti - to) + ".";
+        }
+        if (kind === "categoria") {
+          var byCat = {};
+          state.entries.forEach(function (e) {
+            if (e.kind !== "despesa") return;
+            var c = e.category || "Outros";
+            byCat[c] = (byCat[c] || 0) + (Number(e.amount) || 0);
+          });
+          var cats = Object.keys(byCat);
+          if (!cats.length) return "Você ainda não registrou nenhuma despesa, então não há categoria de despesa para destacar.";
+          cats.sort(function (a, b) { return byCat[b] - byCat[a]; });
+          var totalDesp = cats.reduce(function (s, c) { return s + byCat[c]; }, 0);
+          var top = cats[0];
+          var pct = totalDesp > 0 ? Math.round(byCat[top] / totalDesp * 100) : 0;
+          return "Sua maior categoria de despesa é " + top + ", com " + fmtBRL.format(byCat[top]) + " no total (" + pct + "% de todas as suas despesas).";
+        }
+        if (kind === "comparacao") {
+          var ci = sumMonth(mk, "receita"), co = sumMonth(mk, "despesa");
+          var pi = sumMonth(pk, "receita"), po = sumMonth(pk, "despesa");
+          if (!pi && !po) return "Não há lançamentos no mês anterior para comparar. Neste mês: receitas de " + fmtBRL.format(ci) + " e despesas de " + fmtBRL.format(co) + ".";
+          var dOut = co - po;
+          var frase = dOut > 0 ? "aumentaram " + fmtBRL.format(dOut) : dOut < 0 ? "caíram " + fmtBRL.format(-dOut) : "ficaram iguais";
+          return "Comparando com o mês anterior: suas despesas " + frase + " (de " + fmtBRL.format(po) + " para " + fmtBRL.format(co) + "). Receitas: de " + fmtBRL.format(pi) + " para " + fmtBRL.format(ci) + ". Saldo deste mês: " + fmtBRL.format(ci - co) + "; do mês anterior: " + fmtBRL.format(pi - po) + ".";
+        }
+        if (kind === "maior") {
+          var big = state.entries.slice().sort(function (a, b) { return (Number(b.amount) || 0) - (Number(a.amount) || 0); })[0];
+          return "Seu maior lançamento é \"" + big.description + "\": " + (big.kind === "receita" ? "receita" : "despesa") + " de " + fmtBRL.format(Number(big.amount) || 0) + " em " + fmtDate(big.entry_date) + ", na categoria " + (big.category || "Outros") + ".";
+        }
+        var t = (rawText || "").toLowerCase();
+        if (t.indexOf("categor") !== -1) return answer("categoria");
+        if (t.indexOf("compar") !== - 1 || t.indexOf("anterior") !== -1) return answer("comparacao");
+        if (t.indexOf("maior") !== -1) return answer("maior");
+        if (t.indexOf("mês") !== -1 || t.indexOf("mes") !== -1 || t.indexOf("total") !== -1 || t.indexOf("saldo") !== -1 || t.indexOf("gastei") !== -1 || t.indexOf("recebi") !== -1) return answer("total");
+        return "Consigo responder sobre: total do mês, maior categoria de despesa, comparação com o mês anterior e seu maior lançamento. Toque numa das perguntas acima ou reformule a sua.";
+      }
+      document.querySelectorAll("[data-q]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var kind = b.getAttribute("data-q");
+          addBubble(b.textContent, "user");
+          addBubble(answer(kind), "bot");
+        });
+      });
+      $("form-chat").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var v = $("chat-input").value.trim();
+        if (!v) return;
+        $("chat-input").value = "";
+        addBubble(v, "user");
+        addBubble(answer(null, v), "bot");
+      });
+
+      /* ---------------- Liberação (admin) ---------------- */
+      function loadProfiles() {
+        if (!state.isOwner) return;
+        sb.from("profiles").select("id, email, status, plan, access_until, created_at").order("created_at", { ascending: false })
+          .then(function (res) {
+            var box = $("profiles-list");
+            if (res.error) {
+              box.innerHTML = '<p class="empty">Não foi possível carregar os pedidos: ' + esc(res.error.message) + "</p>";
+              return;
+            }
+            var rows = res.data || [];
+            var c = { pendente: 0, liberado: 0, recusado: 0, vencido: 0 };
+            rows.forEach(function (p) {
+              if (c[p.status] !== undefined) c[p.status]++;
+              if (p.status === "liberado" && p.access_until && new Date(p.access_until).getTime() < Date.now()) c.vencido++;
+            });
+            $("count-pendente").textContent = "Pendentes: " + c.pendente;
+            $("count-liberado").textContent = "Liberados: " + c.liberado;
+            $("count-recusado").textContent = "Recusados: " + c.recusado;
+            $("count-vencido").textContent = "Vencidos: " + c.vencido;
+            if (!rows.length) { box.innerHTML = '<p class="empty">Nenhum pedido de acesso ainda.</p>'; return; }
+            box.innerHTML = rows.map(function (p) {
+              var planInfo = "";
+              var planParts = [];
+              if (p.plan) planParts.push("Plano: " + (p.plan === "mensal" ? "Mensal" : p.plan === "anual" ? "Anual" : p.plan));
+              if (p.access_until) planParts.push("válido até " + fmtDateTime(p.access_until));
+              if (planParts.length) planInfo = '<div class="dt">' + esc(planParts.join(" · ")) + "</div>";
+              var actions = "";
+              if (p.status === "pendente") {
+                actions = '<div class="actions">' +
+                  '<button type="button" class="btn approve small" data-grant="mensal" data-id="' + esc(p.id) + '" data-email="' + esc(p.email) + '">Liberar mensal (30 dias)</button>' +
+                  '<button type="button" class="btn approve small" data-grant="anual" data-id="' + esc(p.id) + '" data-email="' + esc(p.email) + '">Liberar anual (12 meses)</button>' +
+                  '<button type="button" class="btn reject small" data-reject="' + esc(p.id) + '">Recusar</button></div>';
+              } else if (p.status === "liberado") {
+                actions = '<div class="actions">' +
+                  '<button type="button" class="btn approve small" data-grant="mensal" data-id="' + esc(p.id) + '" data-email="' + esc(p.email) + '">Renovar mensal (+30 dias)</button>' +
+                  '<button type="button" class="btn approve small" data-grant="anual" data-id="' + esc(p.id) + '" data-email="' + esc(p.email) + '">Renovar anual (+12 meses)</button></div>';
+              }
+              return '<div class="profile-row"><div class="em">' + esc(p.email) +
+                '<span class="badge ' + esc(p.status) + '">' + esc(p.status) + "</span></div>" +
+                '<div class="dt">Pedido em ' + fmtDateTime(p.created_at) + "</div>" + planInfo + actions + "</div>";
+            }).join("");
+            box.querySelectorAll("[data-grant]").forEach(function (b) {
+              b.addEventListener("click", function () { setProfilePlan(b.getAttribute("data-id"), b.getAttribute("data-grant"), b.getAttribute("data-email"), b); });
+            });
+            box.querySelectorAll("[data-reject]").forEach(function (b) {
+              b.addEventListener("click", function () { setProfileStatus(b.getAttribute("data-reject"), "recusado", null, b); });
+            });
+          });
+      }
+      function setProfilePlan(id, plan, email, btn) {
+        if (btn) { btn.disabled = true; }
+        var until = new Date();
+        if (plan === "mensal") {
+          until.setDate(until.getDate() + 30);
+        } else {
+          until.setMonth(until.getMonth() + 12);
+        }
+        sb.from("profiles").update({ status: "liberado", plan: plan, access_until: until.toISOString() }).eq("id", id).then(function (res) {
+          if (res.error) {
+            setMsg($("admin-msg"), "Não foi possível atualizar: " + res.error.message, "error");
+            if (btn) btn.disabled = false;
+            return;
+          }
+          setMsg($("admin-msg"), "Acesso liberado para " + email + " · plano " + (plan === "mensal" ? "mensal, válido por 30 dias" : "anual, válido por 12 meses") + ".", "ok");
+          if (email) {
+            sb.functions.invoke("notify-approved", { body: { email: email } }).then(function () {}, function () {});
+          }
+          loadProfiles();
+        });
+      }
+      function setProfileStatus(id, status, email, btn) {
+        if (btn) { btn.disabled = true; }
+        sb.from("profiles").update({ status: status }).eq("id", id).then(function (res) {
+          if (res.error) {
+            setMsg($("admin-msg"), "Não foi possível atualizar: " + res.error.message, "error");
+            if (btn) btn.disabled = false;
+            return;
+          }
+          setMsg($("admin-msg"), status === "liberado" ? "Acesso liberado para " + email + "." : "Acesso recusado.", "ok");
+          if (status === "liberado" && email) {
+            sb.functions.invoke("notify-approved", { body: { email: email } }).then(function () {}, function () {});
+          }
+          loadProfiles();
+        });
+      }
+      $("btn-refresh-profiles").addEventListener("click", loadProfiles);
+
+      /* ---------------- Início ---------------- */
+      $("plans-pending").innerHTML = planCardsHTML("Escolha seu plano para liberar o acesso");
+      $("plans-expired").innerHTML = planCardsHTML("Escolha seu plano para renovar o acesso");
+      $("filter-month").value = currentMonthKey(0);
+      $("entry-date").value = todayStr();
+
+      if (!sb) {
+        $("view-loading").innerHTML = '<div class="card center"><h2>Não foi possível carregar o app</h2>' +
+          '<p class="lead">A biblioteca de acesso ao banco de dados não carregou. Verifique sua conexão com a internet e tente de novo.</p>' +
+          '<button type="button" class="btn" onclick="window.location.reload()">Tentar de novo</button></div>';
+      } else {
+        sb.auth.onAuthStateChange(function (event) {
+          if (event === "SIGNED_OUT") {
+            state.user = null; state.profile = null; state.entries = [];
+            showView("view-auth");
+          }
+        });
+        routeUser();
+      }
+    </script>
+  </body>
+</html>
